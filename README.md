@@ -1,52 +1,71 @@
-# Dexfuscator v1.0.4 Deobfuscator & Discord `.lift` Bot
+# dexfuscator 1.0.4 lifter
 
-Pure-Python static deobfuscator for **Dexfuscator v1.0.4** protected Lua / Luau scripts, with a Discord bot implementing the `.lift` command.
+static python deobfuscator for dexfuscator v1.0.4 lua and luau scripts, plus a `.lift` discord bot.
 
-## Architecture Handled
+no lua runtime or sandboxed code execution is used. everything is unpacked and simplified statically from the outer base85 vm down to clean source.
 
-1. **Stage 0 — Outer VM & Anti-Tamper Bypass**: Extracts the `[==[DEX&...]==]` Base85 payload, 10-entry shorthand dictionary, `DEXUTILITY*` constant marker, and 16 runtime `u32` keys verified against the `<5I` header checksum (`keys[0] ^ keys[1]`). Includes automatic recovery for payloads affected by Dexfuscator's premature-`]==]` outer minifier bug.
-2. **Stage 1 — Binary AST VM + `DEX_ALPHABET_VM`**: Applies dual-pass RC4 + LCG/rotate32 constant decryption, deserializes the binary AST, and reverses the Base-91 + dual-LCG stream cipher.
-3. **Stage 2 — Fragmented Mod-16 Affine Nibble + 3-Stream XOR**: Dynamically evaluates the 9 modular `gfd` seed/prime calls, skips dead decoy tables, reorders nibble fragments, inverts the mod-16 affine cipher, and XORs the 3 arithmetic streams.
-4. **Stage 3 — Fragmented Byte + 2-Stream XOR**: Dynamically evaluates the 6 modular `gfd` seed/prime calls, reorders byte fragments, and XORs the 2 arithmetic streams.
-5. **Stage 4 — Luau AST Simplifier & Control-Flow Un-Flattener**:
-   - Classifies 24-bit bitwise helpers (`bxor`, `band`, `bor`) via AST micro-evaluation
-   - Decrypts all 3 Stage-4 string-encryption modes (`hex`, `dec`, custom `b64` with arbitrary bit rotations)
-   - Folds radix literals (`0x`, `0b`, `_`) and Mixed Boolean-Arithmetic (MBA) constant expressions
-   - Eliminates `if false then ... end` traps, opaque predicates (`if <const_true> then ... end`), and dead `do local ... end` junk math blocks
-   - Algebraically cancels `os.clock() % 16777216` runtime state masks and unrolls `while true do` control-flow flattening state machines back to linear Lua/Luau statements
-   - Beautifies randomized local/parameter identifiers using lexical scope analysis while preserving globals, fields, methods, and Luau type annotations
+## layout
 
-## Setup & Usage
+```text
+.
+├── bot.py                  # discord bot (.lift command)
+├── deobfuscate.py          # standalone cli (stdlib only)
+├── requirements.txt
+├── dex_deobfuscator/
+│   ├── vm_layers.py        # outer wrapper, rc4/lcg const pool, binary ast, base91 + stream layers
+│   ├── luau_ast.py         # luau lexer, parser, formatter
+│   └── simplifier.py       # string decryption, mba folding, cff unrolling, variable renaming
+├── samples/
+│   ├── obfuscated/         # 13 v1.0.4 input samples
+│   ├── lifted/             # matching plain lua/luau outputs
+│   └── broken/             # truncated_28.txt (cut off mid-payload)
+└── tests/
+    └── test_deobfuscator.py
+```
 
-### Install Dependencies
+## cli usage
+
+`deobfuscate.py` only needs python 3.10+ (no third-party packages required):
+
+```bash
+python3 deobfuscate.py samples/obfuscated/02_state_machine.lua
+python3 deobfuscate.py samples/obfuscated/09_volume_slider.lua -o out.lua
+```
+
+if you want to keep the raw randomized local names from layer 4 without renaming them:
+
+```bash
+python3 deobfuscate.py samples/obfuscated/02_state_machine.lua --no-rename
+```
+
+## discord bot
+
+install `discord.py` and make sure message content intent is turned on in the discord developer portal:
 
 ```bash
 pip install -r requirements.txt
+python3 bot.py --token your_bot_token_here
 ```
 
-*(Note: Core deobfuscation via `deobfuscate.py` uses only the Python standard library; `discord.py` is required only for running `bot.py`.)*
+you can also set `discord_token` in your environment instead of passing `--token`.
 
-### Run the Discord Bot (`.lift`)
+in discord, send `.lift` with a dexfuscator 1.0.4 file attached (or reply `.lift` to a message that has the file). the bot replies with plain text only, or attaches `deobfuscated.txt` when the output is over discord's 2000 char limit.
 
-1. Enable **Message Content Intent** for your bot in the Discord Developer Portal.
-2. Set `DISCORD_TOKEN` and start `bot.py`:
+## what it strips
 
-```bash
-export DISCORD_TOKEN="your-bot-token-here"
-python3 bot.py
-```
+1. outer decoy vm, anti-tamper checks, shorthand base85 dictionary, and the 16-word runtime key table (also fixes payloads broken by dexfuscator's own premature `]==]` renamer bug, like `06_tween_button.lua`)
+2. binary ast vm (`rc4` pass 1, rot32/lcg constant pool, `rc4` pass 2) and the `dex_alphabet_vm` base91 dual-lcg stream layer
+3. fragmented mod-16 affine nibble cipher + 3-stream xor wrapper
+4. fragmented byte permutation + 2-stream xor wrapper
+5. source-level passes on the inner luau ast:
+   - 24-bit `bxor` / `band` / `bor` helper functions
+   - encrypted string tables across all 3 modes (hex pairs, comma decimals, custom base64)
+   - `0x` / `0b` radix literals and nested mba math expressions
+   - `if false` error traps, always-true opaque predicates, and dead `do ... end` math blocks
+   - `os.clock() % 16777216` xor-masked `while true` control-flow flattening loops
+   - randomized local and parameter names
 
-- Send `.lift` with a Dexfuscator v1.0.4 file attached (or reply `.lift` to a message containing an attachment).
-- The bot replies strictly with plain text (inline plain text when `<= 1,990` characters, or a `deobfuscated.txt` plain-text attachment when longer; set `LIFT_ALWAYS_FILE=1` to always reply with `deobfuscated.txt`).
-
-### Standalone CLI Usage
-
-```bash
-python3 deobfuscate.py "obfuscated (1).lua.txt"
-python3 deobfuscate.py "obfuscated.lua (24).txt" -o output.lua
-```
-
-### Run Tests
+## tests
 
 ```bash
 python3 -m unittest discover -s tests -v
