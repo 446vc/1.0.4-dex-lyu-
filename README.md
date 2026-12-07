@@ -1,5 +1,5 @@
 # dexfuscator 1.0.4 lifter
-
+ai made this btw
 static python deobfuscator for dexfuscator v1.0.4 lua and luau scripts, plus a `.lift` discord bot.
 
 no lua runtime or sandboxed code execution is used. everything is unpacked and simplified statically from the outer base85 vm down to clean source.
