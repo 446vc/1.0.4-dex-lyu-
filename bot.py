@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
         default=os.getenv("BOT_PREFIX", "."),
         help="Discord command prefix (default: '.')",
     )
+    parser.add_argument(
+        "--token",
+        help="discord bot token (falls back to DISCORD_TOKEN / BOT_TOKEN env var).",
+    )
     args = parser.parse_args(argv)
 
     if args.cli:
@@ -115,7 +119,13 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"Error: {exc}\n")
             return 1
 
-    token = os.getenv("DISCORD_TOKEN") or os.getenv("BOT_TOKEN")
+    token = (
+        args.token
+        or os.getenv("DISCORD_TOKEN")
+        or os.getenv("discord_token")
+        or os.getenv("BOT_TOKEN")
+        or os.getenv("bot_token")
+    )
     if not token:
         sys.stderr.write("Error: Set DISCORD_TOKEN (or BOT_TOKEN) environment variable to start the bot.\n")
         return 1
