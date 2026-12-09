@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Discord Bot for Dexfuscator v1.0.4 Deobfuscation.
+Discord Bot for Dexfuscator v1.0.4 / v1.0.5 Deobfuscation.
 
 Command:
-    .lift   (attach a Dexfuscator v1.0.4 protected file, or reply `.lift` to a message with an attachment)
+    .lift   (attach a Dexfuscator v1.0.4 or v1.0.5 protected file, or reply `.lift` to a message with an attachment)
 
 Output:
     Strictly plain text (sent directly as plain-text message content when <= 1,990 characters,
@@ -54,7 +54,7 @@ def create_bot(command_prefix: str = ".") -> commands.Bot:
                 attachments = list(ref_msg.attachments)
 
         if not attachments:
-            await ctx.reply("Attach a Dexfuscator v1.0.4 file to use .lift", mention_author=False)
+            await ctx.reply("Attach a Dexfuscator v1.0.4 or v1.0.5 file to use .lift", mention_author=False)
             return
 
         attachment = attachments[0]
@@ -93,7 +93,7 @@ def create_bot(command_prefix: str = ".") -> commands.Bot:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Dexfuscator v1.0.4 Discord Bot (.lift)")
+    parser = argparse.ArgumentParser(description="Dexfuscator v1.0.4 / v1.0.5 Discord Bot (.lift)")
     parser.add_argument(
         "--cli",
         metavar="FILE",
