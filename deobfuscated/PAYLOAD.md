@@ -33,3 +33,45 @@ Carved with the loader's own `Q2K` (custom 85-char alphabet, big-endian words):
 These are the *encrypted* Stage 2 inputs. They are still wrapped in the
 `bYz` record layer, LZMA and the `bYz_pm` mask, and the record checksum is
 keyed to the exploit environment at runtime, so static decoding stops here.
+
+## Decryption status (2026-12-09)
+
+The Stage 2 record layer is keyed by a 15-function table (`K7Z`) that the
+loader's own bootstrap VM generates at runtime. Reproducing it outside Roblox
+is the current blocker.
+
+What is confirmed:
+
+- The environment self-test now passes in a Lua 5.1 + Roblox-stub harness
+  (`__DEXUTILITYUR67` + `DEXUTILITYBB81` both return true).
+- `v5V` becomes true, `VMT[1]` is populated, and `g1s` returns the VM entry.
+- `K7Z[1]` decodes the proto table by XOR with a per-field key. Solving the
+  proto layout gives the exact keys and a perfect tiling of the 789-byte
+  `bYz` buffer:
+
+  | proto | offset | length |
+  | --- | --- | --- |
+  | 1 | 0 | 159 |
+  | 2 | 159 | 81 |
+  | 3 | 240 | 164 |
+  | 4 | 404 | 117 |
+  | 5 | 521 | 113 |
+  | 6 | 634 | 37 |
+  | 7 | 671 | 118 |
+
+  (offsets + lengths sum to exactly 789)
+
+- `K7Z[1](v, 1) = v XOR 12290266` and `K7Z[1](v, 2) = v XOR 10779254`.
+
+What is still wrong:
+
+- `K7Z[3]` (the PRNG used by the record checksum) is seeded from two 24-bit
+  values `a3`, `b3` that the bootstrap VM derives. The harness produces a
+  different seed than the real loader, so the record checksum fails
+  (`m=484255` vs `t=459930`) and `Mw3` returns nil.
+- Constraint solving shows the real seed must satisfy
+  `a3*1103515 + b3*12345 = 16236655 (mod 2^24)` and `b3 = 231 (mod 256)`,
+  which leaves 65536 candidates. Closing it needs `e1` / `a4` / `a2` from the
+  same VM table, which are not recoverable without the VM's own key material.
+
+Until that seed is recovered, the payload stays encrypted.
