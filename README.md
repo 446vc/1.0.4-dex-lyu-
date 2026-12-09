@@ -1,8 +1,10 @@
-# dexfuscator 1.0.4 lifter
+# dexfuscator 1.0.4 / 1.0.5 lifter
 ai made this btw
-static python deobfuscator for dexfuscator v1.0.4 lua and luau scripts, plus a `.lift` discord bot.
+static python deobfuscator for dexfuscator v1.0.4 and v1.0.5 lua and luau scripts, plus a `.lift` discord bot.
 
 no lua runtime or sandboxed code execution is used. everything is unpacked and simplified statically from the outer base85 vm down to clean source.
+
+v1.0.4 files are lifted all the way to clean source. v1.0.5 files are unpacked through their new dispatcher vm and binary ast down to the deobfuscated loader (the loader itself is a roblox environment self-test plus a stack/register vm, so the remaining payload is left as readable lua).
 
 ## layout
 
@@ -13,6 +15,7 @@ no lua runtime or sandboxed code execution is used. everything is unpacked and s
 ├── requirements.txt
 ├── dex_deobfuscator/
 │   ├── vm_layers.py        # outer wrapper, rc4/lcg const pool, binary ast, base91 + stream layers
+│   ├── v105.py             # v1.0.5 dispatcher container + stage 1 binary ast recovery
 │   ├── luau_ast.py         # luau lexer, parser, formatter
 │   └── simplifier.py       # string decryption, mba folding, cff unrolling, variable renaming
 ├── samples/
@@ -20,6 +23,7 @@ no lua runtime or sandboxed code execution is used. everything is unpacked and s
 │   ├── lifted/             # matching plain lua/luau outputs
 │   └── broken/             # truncated_28.txt (cut off mid-payload)
 └── tests/
+    ├── _v105_fixture.py    # builds synthetic v1.0.5 containers for the tests
     └── test_deobfuscator.py
 ```
 
@@ -49,9 +53,11 @@ python3 bot.py --token your_bot_token_here
 
 you can also set `discord_token` in your environment instead of passing `--token`.
 
-in discord, send `.lift` with a dexfuscator 1.0.4 file attached (or reply `.lift` to a message that has the file). the bot replies with plain text only, or attaches `deobfuscated.txt` when the output is over discord's 2000 char limit.
+in discord, send `.lift` with a dexfuscator 1.0.4 or 1.0.5 file attached (or reply `.lift` to a message that has the file). the bot replies with plain text only, or attaches `deobfuscated.txt` when the output is over discord's 2000 char limit.
 
 ## what it strips
+
+v1.0.5 adds a new `setmetatable({...}, {}):Xs()(...)` dispatcher container and a rewritten stage 1 binary ast. it is detected from the version banner (or by falling back when the v1.0.4 lifter cannot find its `dex_alphabet_vm` table), decoded with the same base85/rc4/lcg container, and rendered back to lua.
 
 1. outer decoy vm, anti-tamper checks, shorthand base85 dictionary, and the 16-word runtime key table (also fixes payloads broken by dexfuscator's own premature `]==]` renamer bug, like `06_tween_button.lua`)
 2. binary ast vm (`rc4` pass 1, rot32/lcg constant pool, `rc4` pass 2) and the `dex_alphabet_vm` base91 dual-lcg stream layer

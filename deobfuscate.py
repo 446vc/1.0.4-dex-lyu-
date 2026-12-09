@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Standalone CLI for the Dexfuscator v1.0.4 Deobfuscator.
+Standalone CLI for the Dexfuscator v1.0.4 / v1.0.5 Deobfuscator.
 
 Usage:
     python3 deobfuscate.py <input_file> [-o <output_file>] [--no-rename]
@@ -16,8 +16,8 @@ from dex_deobfuscator import DeobfuscationError, deobfuscate_file
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Deobfuscate a Dexfuscator v1.0.4 file to plain text.")
-    parser.add_argument("input", help="Path to the Dexfuscator v1.0.4 obfuscated file.")
+    parser = argparse.ArgumentParser(description="Deobfuscate a Dexfuscator v1.0.4 or v1.0.5 file to plain text.")
+    parser.add_argument("input", help="Path to the Dexfuscator v1.0.4 or v1.0.5 obfuscated file.")
     parser.add_argument("-o", "--output", help="Optional path to write the plain-text output.")
     parser.add_argument(
         "--no-rename",
